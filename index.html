@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EVARUCI – Valoración de Riesgo LPP en UCI</title>
+<style>
+  :root {
+    --azul: #1565C0;
+    --azul-claro: #E3F0FF;
+    --azul-medio: #1976D2;
+    --gris-fondo: #F4F6F9;
+    --gris-borde: #D0D7E2;
+    --gris-texto: #4A5568;
+    --verde: #1B7B34;
+    --verde-bg: #E6F4EC;
+    --naranja: #C05C00;
+    --naranja-bg: #FFF3E0;
+    --rojo: #B71C1C;
+    --rojo-bg: #FDECEA;
+    --blanco: #FFFFFF;
+    --sombra: 0 2px 8px rgba(21,101,192,0.10);
+    --radio: 12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--gris-fondo);
+    color: #222;
+    min-height: 100vh;
+    padding: 0 0 60px 0;
+  }
+
+  /* CABECERA */
+  header {
+    background: var(--azul);
+    color: white;
+    padding: 20px 24px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  }
+  header .icono {
+    font-size: 2rem;
+    background: rgba(255,255,255,0.15);
+    border-radius: 10px;
+    width: 52px; height: 52px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  header h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.5px; }
+  header p { font-size: 0.82rem; opacity: 0.85; margin-top: 2px; }
+
+  /* BARRA DE PROGRESO */
+  .progreso-bar {
+    background: white;
+    padding: 10px 24px 8px;
+    border-bottom: 1px solid var(--gris-borde);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 88px;
+    z-index: 99;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+  }
+  .progreso-dots { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dot {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--gris-borde);
+    color: #999;
+    font-size: 0.72rem;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s;
+    cursor: default;
+  }
+  .dot.completo { background: var(--azul); color: white; }
+  .dot.parcial { background: var(--azul-claro); color: var(--azul); border: 2px solid var(--azul); }
+  .progreso-label { font-size: 0.8rem; color: var(--gris-texto); margin-left: 4px; }
+  .score-live {
+    margin-left: auto;
+    background: var(--azul);
+    color: white;
+    border-radius: 20px;
+    padding: 4px 16px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    min-width: 80px;
+    text-align: center;
+  }
+
+  /* CONTENIDO */
+  main { max-width: 680px; margin: 0 auto; padding: 20px 16px 0; }
+
+  /* DATOS DEL PACIENTE */
+  .card-datos {
+    background: white;
+    border-radius: var(--radio);
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    box-shadow: var(--sombra);
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .campo-dato { flex: 1; min-width: 160px; }
+  .campo-dato label { font-size: 0.78rem; color: var(--gris-texto); font-weight: 600; display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .campo-dato input {
+    width: 100%;
+    border: 1.5px solid var(--gris-borde);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 0.95rem;
+    color: #222;
+    outline: none;
+    transition: border 0.2s;
+  }
+  .campo-dato input:focus { border-color: var(--azul); }
+
+  /* DOMINIO CARD */
+  .dominio-card {
+    background: white;
+    border-radius: var(--radio);
+    margin-bottom: 14px;
+    box-shadow: var(--sombra);
+    overflow: hidden;
+    transition: box-shadow 0.2s;
+    border: 2px solid transparent;
+  }
+  .dominio-card.completo-card { border-color: var(--azul); }
+
+  .dominio-header {
+    background: var(--azul-claro);
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid #C5D9F0;
+  }
+  .dominio-num {
+    background: var(--azul);
+    color: white;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    font-size: 0.85rem;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .dominio-titulo { font-size: 1rem; font-weight: 700; color: var(--azul); flex: 1; }
+  .dominio-badge-ok {
+    background: var(--azul);
+    color: white;
+    border-radius: 12px;
+    padding: 2px 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    display: none;
+  }
+  .dominio-card.completo-card .dominio-badge-ok { display: inline-block; }
+
+  .dominio-body { padding: 14px 18px; }
+
+  /* BOTONES RADIO GRANDES */
+  .opciones-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .opcion-btn {
+    position: relative;
+    cursor: pointer;
+  }
+  .opcion-btn input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    width: 0; height: 0;
+  }
+  .opcion-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--gris-fondo);
+    border: 2px solid var(--gris-borde);
+    border-radius: 10px;
+    padding: 10px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.18s;
+    min-height: 60px;
+    user-select: none;
+  }
+  .opcion-label:hover { border-color: var(--azul-medio); background: var(--azul-claro); }
+  .opcion-btn input[type="radio"]:checked + .opcion-label {
+    background: var(--azul);
+    border-color: var(--azul);
+    color: white;
+    box-shadow: 0 3px 10px rgba(21,101,192,0.25);
+  }
+  .opcion-puntos {
+    font-size: 0.72rem;
+    font-weight: 700;
+    opacity: 0.65;
+    margin-bottom: 2px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .opcion-btn input[type="radio"]:checked + .opcion-label .opcion-puntos { opacity: 0.85; color: rgba(255,255,255,0.9); }
+  .opcion-texto { font-size: 0.88rem; font-weight: 600; line-height: 1.2; }
+
+  /* CHECKBOXES OTROS */
+  .otros-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .check-btn {
+    position: relative;
+    cursor: pointer;
+  }
+  .check-btn input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    width: 0; height: 0;
+  }
+  .check-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--gris-fondo);
+    border: 2px solid var(--gris-borde);
+    border-radius: 10px;
+    padding: 11px 14px;
+    cursor: pointer;
+    transition: all 0.18s;
+    user-select: none;
+  }
+  .check-label:hover { border-color: var(--azul-medio); background: var(--azul-claro); }
+  .check-btn input[type="checkbox"]:checked + .check-label {
+    background: var(--azul);
+    border-color: var(--azul);
+    color: white;
+  }
+  .check-box {
+    width: 24px; height: 24px;
+    border: 2px solid var(--gris-borde);
+    border-radius: 6px;
+    background: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+    transition: all 0.18s;
+  }
+  .check-btn input[type="checkbox"]:checked + .check-label .check-box {
+    background: white;
+    border-color: white;
+    color: var(--azul);
+  }
+  .check-texto { font-size: 0.9rem; font-weight: 600; }
+  .check-badge { margin-left: auto; font-size: 0.72rem; font-weight: 700; opacity: 0.7; }
+  .check-btn input[type="checkbox"]:checked + .check-label .check-badge { opacity: 0.9; color: rgba(255,255,255,0.9); }
+
+  /* SEMANAS */
+  .semanas-control {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 0;
+  }
+  .semanas-control label { font-size: 0.9rem; color: var(--gris-texto); font-weight: 600; flex: 1; }
+  .semanas-input {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--gris-fondo);
+    border: 2px solid var(--gris-borde);
+    border-radius: 10px;
+    padding: 6px 14px;
+  }
+  .btn-menos, .btn-mas {
+    background: var(--azul);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    width: 32px; height: 32px;
+    font-size: 1.2rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .btn-menos:hover, .btn-mas:hover { background: var(--azul-medio); }
+  .semanas-val { font-size: 1.1rem; font-weight: 700; color: var(--azul); min-width: 28px; text-align: center; }
+  .semanas-pts { font-size: 0.8rem; color: var(--gris-texto); }
+
+  /* BOTONES ACCIÓN */
+  .acciones {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+  .btn-calcular {
+    flex: 1;
+    background: var(--azul);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 16px 24px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px;
+    min-width: 200px;
+  }
+  .btn-calcular:hover:not(:disabled) { background: #0D47A1; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(21,101,192,0.3); }
+  .btn-calcular:disabled { background: var(--gris-borde); color: #999; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-reset {
+    background: white;
+    color: var(--azul);
+    border: 2px solid var(--azul);
+    border-radius: 12px;
+    padding: 16px 20px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+    gap: 6px;
+  }
+  .btn-reset:hover { background: var(--azul-claro); }
+
+  /* RESULTADO */
+  #resultado {
+    margin-top: 20px;
+    display: none;
+    border-radius: var(--radio);
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    animation: slideIn 0.4s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .resultado-header {
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .resultado-icono { font-size: 2.5rem; }
+  .resultado-score { font-size: 2.8rem; font-weight: 900; line-height: 1; }
+  .resultado-score-label { font-size: 0.8rem; font-weight: 600; opacity: 0.75; margin-top: 2px; }
+  .resultado-nivel { font-size: 1.2rem; font-weight: 800; }
+  .resultado-body { background: white; padding: 18px 24px; }
+  .resultado-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--gris-borde); font-size: 0.9rem; }
+  .resultado-row:last-child { border-bottom: none; }
+  .resultado-row .etiqueta { color: var(--gris-texto); }
+  .resultado-row .valor { font-weight: 700; color: #222; }
+  .recomendacion {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  .recomendacion strong { display: block; font-size: 0.95rem; margin-bottom: 4px; }
+
+  /* Colores riesgo */
+  .riesgo-bajo .resultado-header { background: var(--verde-bg); color: var(--verde); }
+  .riesgo-moderado .resultado-header { background: var(--naranja-bg); color: var(--naranja); }
+  .riesgo-alto .resultado-header { background: var(--rojo-bg); color: var(--rojo); }
+  .riesgo-bajo .recomendacion { background: var(--verde-bg); color: var(--verde); }
+  .riesgo-moderado .recomendacion { background: var(--naranja-bg); color: var(--naranja); }
+  .riesgo-alto .recomendacion { background: var(--rojo-bg); color: var(--rojo); }
+
+  /* BTN IMPRIMIR */
+  .btn-imprimir {
+    width: 100%;
+    margin-top: 12px;
+    background: white;
+    color: var(--azul);
+    border: 2px solid var(--azul);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: background 0.2s;
+  }
+  .btn-imprimir:hover { background: var(--azul-claro); }
+
+  /* PIE */
+  footer {
+    text-align: center;
+    padding: 28px 16px 16px;
+    font-size: 0.75rem;
+    color: #999;
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  /* PRINT */
+  @media print {
+    header { position: static; background: var(--azul) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .progreso-bar, .acciones, .btn-imprimir { display: none !important; }
+    body { background: white; padding: 0; }
+    .dominio-card, .card-datos { box-shadow: none; border: 1px solid #ccc; }
+    #resultado { display: block !important; }
+    .resultado-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .recomendacion { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+
+  @media (max-width: 480px) {
+    .opciones-grid { grid-template-columns: 1fr; }
+    header h1 { font-size: 1.1rem; }
+    .resultado-score { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="icono">🏥</div>
+  <div>
+    <h1>EVARUCI</h1>
+    <p>Escala de Valoración de Riesgo de LPP en UCI</p>
+  </div>
+</header>
+
+<!-- BARRA PROGRESO -->
+<div class="progreso-bar">
+  <div class="progreso-dots">
+    <div class="dot" id="dot1" title="Conciencia">C</div>
+    <div class="dot" id="dot2" title="Hemodinámica">H</div>
+    <div class="dot" id="dot3" title="Respiratorio">R</div>
+    <div class="dot" id="dot4" title="Movilidad">M</div>
+    <div class="dot parcial" id="dot5" title="Otros">O</div>
+    <div class="dot parcial" id="dot6" title="Semanas UCI">S</div>
+  </div>
+  <div class="progreso-label" id="progreso-texto">0 de 4 dominios obligatorios</div>
+  <div class="score-live" id="score-live">0 pts</div>
+</div>
+
+<main>
+
+  <!-- DATOS DEL PACIENTE -->
+  <div class="card-datos">
+    <div class="campo-dato">
+      <label>📍 Cama / Habitación</label>
+      <input type="text" id="campo-cama" placeholder="Ej: UCIa-05" maxlength="20">
+    </div>
+    <div class="campo-dato">
+      <label>📅 Fecha y hora</label>
+      <input type="datetime-local" id="campo-fecha">
+    </div>
+  </div>
+
+  <!-- D1: CONCIENCIA -->
+  <div class="dominio-card" id="card-d1">
+    <div class="dominio-header">
+      <div class="dominio-num">1</div>
+      <div class="dominio-titulo">Conciencia</div>
+      <div class="dominio-badge-ok">✓ Completado</div>
+    </div>
+    <div class="dominio-body">
+      <div class="opciones-grid">
+        <label class="opcion-btn">
+          <input type="radio" name="d1" value="1" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">1 pto</span><span class="opcion-texto">Consciente</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d1" value="2" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">2 pts</span><span class="opcion-texto">Colaborador</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d1" value="3" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">3 pts</span><span class="opcion-texto">Reactivo</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d1" value="4" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">4 pts</span><span class="opcion-texto">Arreactivo</span></div>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- D2: HEMODINÁMICA -->
+  <div class="dominio-card" id="card-d2">
+    <div class="dominio-header">
+      <div class="dominio-num">2</div>
+      <div class="dominio-titulo">Hemodinámica</div>
+      <div class="dominio-badge-ok">✓ Completado</div>
+    </div>
+    <div class="dominio-body">
+      <div class="opciones-grid">
+        <label class="opcion-btn">
+          <input type="radio" name="d2" value="1" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">1 pto</span><span class="opcion-texto">Sin soporte</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d2" value="2" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">2 pts</span><span class="opcion-texto">Con expansión</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d2" value="3" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">3 pts</span><span class="opcion-texto">Dopamina o dobutamina</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d2" value="4" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">4 pts</span><span class="opcion-texto">Adrenalina o noradrenalina</span></div>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- D3: RESPIRATORIO -->
+  <div class="dominio-card" id="card-d3">
+    <div class="dominio-header">
+      <div class="dominio-num">3</div>
+      <div class="dominio-titulo">Respiratorio</div>
+      <div class="dominio-badge-ok">✓ Completado</div>
+    </div>
+    <div class="dominio-body">
+      <div class="opciones-grid">
+        <label class="opcion-btn">
+          <input type="radio" name="d3" value="1" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">1 pto</span><span class="opcion-texto">Baja necesidad de O₂</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d3" value="2" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">2 pts</span><span class="opcion-texto">Alta necesidad de O₂</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d3" value="3" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">3 pts</span><span class="opcion-texto">Soporte respiratorio</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d3" value="4" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">4 pts</span><span class="opcion-texto">VM invasiva</span></div>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- D4: MOVILIDAD -->
+  <div class="dominio-card" id="card-d4">
+    <div class="dominio-header">
+      <div class="dominio-num">4</div>
+      <div class="dominio-titulo">Movilidad</div>
+      <div class="dominio-badge-ok">✓ Completado</div>
+    </div>
+    <div class="dominio-body">
+      <div class="opciones-grid">
+        <label class="opcion-btn">
+          <input type="radio" name="d4" value="1" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">1 pto</span><span class="opcion-texto">Independiente</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d4" value="2" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">2 pts</span><span class="opcion-texto">Dependiente pero móvil</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d4" value="3" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">3 pts</span><span class="opcion-texto">Escasa movilidad</span></div>
+        </label>
+        <label class="opcion-btn">
+          <input type="radio" name="d4" value="4" onchange="actualizar()">
+          <div class="opcion-label"><span class="opcion-puntos">4 pts</span><span class="opcion-texto">Inmóvil</span></div>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- D5: OTROS -->
+  <div class="dominio-card completo-card" id="card-d5">
+    <div class="dominio-header">
+      <div class="dominio-num">5</div>
+      <div class="dominio-titulo">Otros factores <span style="font-weight:400;font-size:0.8rem;opacity:0.7">(+1 pto cada uno)</span></div>
+    </div>
+    <div class="dominio-body">
+      <div class="otros-grid">
+        <label class="check-btn">
+          <input type="checkbox" name="otros" value="1" onchange="actualizar()">
+          <div class="check-label">
+            <div class="check-box">✓</div>
+            <span class="check-texto">Temperatura &gt;38°C</span>
+            <span class="check-badge">+1 pto</span>
+          </div>
+        </label>
+        <label class="check-btn">
+          <input type="checkbox" name="otros" value="1" onchange="actualizar()">
+          <div class="check-label">
+            <div class="check-box">✓</div>
+            <span class="check-texto">Saturación de O₂ &lt;90%</span>
+            <span class="check-badge">+1 pto</span>
+          </div>
+        </label>
+        <label class="check-btn">
+          <input type="checkbox" name="otros" value="1" onchange="actualizar()">
+          <div class="check-label">
+            <div class="check-box">✓</div>
+            <span class="check-texto">PA sistólica &lt;100 mmHg</span>
+            <span class="check-badge">+1 pto</span>
+          </div>
+        </label>
+        <label class="check-btn">
+          <input type="checkbox" name="otros" value="1" onchange="actualizar()">
+          <div class="check-label">
+            <div class="check-box">✓</div>
+            <span class="check-texto">Estado de la piel alterado</span>
+            <span class="check-badge">+1 pto</span>
+          </div>
+        </label>
+        <label class="check-btn">
+          <input type="checkbox" name="otros" value="1" onchange="actualizar()">
+          <div class="check-label">
+            <div class="check-box">✓</div>
+            <span class="check-texto">Paciente en prono</span>
+            <span class="check-badge">+1 pto</span>
+          </div>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- D6: SEMANAS UCI -->
+  <div class="dominio-card completo-card" id="card-d6">
+    <div class="dominio-header">
+      <div class="dominio-num">6</div>
+      <div class="dominio-titulo">Estancia en UCI <span style="font-weight:400;font-size:0.8rem;opacity:0.7">(+0,5 pts/semana, máx. 2 pts)</span></div>
+    </div>
+    <div class="dominio-body">
+      <div class="semanas-control">
+        <label>Número de semanas en UCI:</label>
+        <div class="semanas-input">
+          <button class="btn-menos" onclick="cambiarSemanas(-1)" type="button">−</button>
+          <div class="semanas-val" id="semanas-val">0</div>
+          <button class="btn-mas" onclick="cambiarSemanas(1)" type="button">+</button>
+        </div>
+        <div class="semanas-pts" id="semanas-pts">+0,0 pts</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTONES -->
+  <div class="acciones">
+    <button class="btn-calcular" id="btn-calcular" onclick="calcular()" disabled>
+      🔍 Calcular puntuación
+    </button>
+    <button class="btn-reset" onclick="resetear()">
+      🔄 Nueva
+    </button>
+  </div>
+
+  <!-- RESULTADO -->
+  <div id="resultado">
+    <div class="resultado-header">
+      <div class="resultado-icono" id="res-icono">⚠️</div>
+      <div style="flex:1">
+        <div class="resultado-nivel" id="res-nivel">–</div>
+        <div style="font-size:0.85rem;margin-top:2px;opacity:0.8" id="res-rango">–</div>
+      </div>
+      <div style="text-align:center">
+        <div class="resultado-score" id="res-score">–</div>
+        <div class="resultado-score-label">puntos / 23</div>
+      </div>
+    </div>
+    <div class="resultado-body">
+      <div class="resultado-row"><span class="etiqueta">Conciencia</span><span class="valor" id="res-d1">–</span></div>
+      <div class="resultado-row"><span class="etiqueta">Hemodinámica</span><span class="valor" id="res-d2">–</span></div>
+      <div class="resultado-row"><span class="etiqueta">Respiratorio</span><span class="valor" id="res-d3">–</span></div>
+      <div class="resultado-row"><span class="etiqueta">Movilidad</span><span class="valor" id="res-d4">–</span></div>
+      <div class="resultado-row"><span class="etiqueta">Otros factores</span><span class="valor" id="res-otros">–</span></div>
+      <div class="resultado-row"><span class="etiqueta">Estancia UCI</span><span class="valor" id="res-semanas">–</span></div>
+      <div class="recomendacion" id="res-recomendacion"></div>
+      <button class="btn-imprimir" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Escala EVARUCI – García-Martín et al., <em>Enfermería Intensiva</em>, 2008 &nbsp;|&nbsp;
+  Herramienta de apoyo clínico · No sustituye al juicio enfermero
+</footer>
+
+<script>
+  // ── Inicialización ─────────────────────────────────────────────
+  let semanas = 0;
+
+  // Poner fecha/hora actual
+  (function() {
+    const ahora = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const str = `${ahora.getFullYear()}-${pad(ahora.getMonth()+1)}-${pad(ahora.getDate())}T${pad(ahora.getHours())}:${pad(ahora.getMinutes())}`;
+    document.getElementById('campo-fecha').value = str;
+  })();
+
+  // ── Cambiar semanas ────────────────────────────────────────────
+  function cambiarSemanas(delta) {
+    semanas = Math.max(0, Math.min(8, semanas + delta));
+    const pts = Math.min(semanas * 0.5, 2);
+    document.getElementById('semanas-val').textContent = semanas;
+    document.getElementById('semanas-pts').textContent = `+${pts.toFixed(1).replace('.',',')} pts`;
+    actualizar();
+  }
+
+  // ── Labels de opciones ─────────────────────────────────────────
+  const LABELS = {
+    d1: { 1:'Consciente', 2:'Colaborador', 3:'Reactivo', 4:'Arreactivo' },
+    d2: { 1:'Sin soporte', 2:'Con expansión', 3:'Dopamina/dobutamina', 4:'Adrenalina/noradrenalina' },
+    d3: { 1:'Baja necesidad O₂', 2:'Alta necesidad O₂', 3:'Soporte respiratorio', 4:'VM invasiva' },
+    d4: { 1:'Independiente', 2:'Dependiente móvil', 3:'Escasa movilidad', 4:'Inmóvil' }
+  };
+
+  // ── Leer valores ───────────────────────────────────────────────
+  function getRadio(name) {
+    const sel = document.querySelector(`input[name="${name}"]:checked`);
+    return sel ? parseInt(sel.value) : null;
+  }
+
+  function getOtros() {
+    const checks = document.querySelectorAll('input[name="otros"]:checked');
+    return checks.length;
+  }
+
+  // ── Calcular score parcial ─────────────────────────────────────
+  function calcularScore() {
+    const d1 = getRadio('d1') || 0;
+    const d2 = getRadio('d2') || 0;
+    const d3 = getRadio('d3') || 0;
+    const d4 = getRadio('d4') || 0;
+    const otros = getOtros();
+    const ptsUCI = Math.min(semanas * 0.5, 2);
+    return d1 + d2 + d3 + d4 + otros + ptsUCI;
+  }
+
+  // ── Actualizar UI en tiempo real ───────────────────────────────
+  function actualizar() {
+    const d1 = getRadio('d1');
+    const d2 = getRadio('d2');
+    const d3 = getRadio('d3');
+    const d4 = getRadio('d4');
+
+    // Dots de progreso
+    const obligatorios = [d1, d2, d3, d4];
+    const nombres = ['dot1','dot2','dot3','dot4'];
+    let completados = 0;
+    obligatorios.forEach((v, i) => {
+      const dot = document.getElementById(nombres[i]);
+      const card = document.getElementById(`card-d${i+1}`);
+      if (v !== null) {
+        dot.classList.add('completo');
+        dot.classList.remove('parcial');
+        card.classList.add('completo-card');
+        completados++;
+      } else {
+        dot.classList.remove('completo');
+        card.classList.remove('completo-card');
+      }
+    });
+
+    document.getElementById('progreso-texto').textContent =
+      `${completados} de 4 dominios obligatorios`;
+
+    // Score en vivo
+    const score = calcularScore();
+    document.getElementById('score-live').textContent = `${score % 1 === 0 ? score : score.toFixed(1)} pts`;
+
+    // Habilitar botón calcular
+    const listo = d1 && d2 && d3 && d4;
+    document.getElementById('btn-calcular').disabled = !listo;
+  }
+
+  // ── Interpretación ─────────────────────────────────────────────
+  function interpretar(score) {
+    if (score <= 8) return {
+      clase: 'riesgo-bajo',
+      nivel: 'RIESGO BAJO',
+      rango: '4 – 8 puntos',
+      icono: '✅',
+      recomendacion: `<strong>Medidas preventivas estándar</strong>
+        Mantener vigilancia de la integridad cutánea. Cambios posturales cada 2–4 horas según tolerancia.
+        Revisar en cada turno las zonas de apoyo. Continuar con hidratación y nutrición adecuadas.`
+    };
+    if (score <= 14) return {
+      clase: 'riesgo-moderado',
+      nivel: 'RIESGO MODERADO',
+      rango: '9 – 14 puntos',
+      icono: '⚠️',
+      recomendacion: `<strong>Protocolo de prevención activo</strong>
+        Cambios posturales cada 2 horas con registro horario. Aplicar superficies especiales de manejo de presión (SEMP).
+        Valorar estado nutricional y considerar suplementación. Inspección cutánea en cada cuidado.
+        Elevar talones y proteger prominencias óseas.`
+    };
+    return {
+      clase: 'riesgo-alto',
+      nivel: 'RIESGO ALTO',
+      rango: '15 – 23 puntos',
+      icono: '🔴',
+      recomendacion: `<strong>⚠️ Protocolo de prevención estricto e individualizado</strong>
+        Cambios posturales horarios con documentación. SEMP de alta especificación (colchón viscoelástico / alternante).
+        Control estricto de humedad y temperatura cutánea. Valoración nutricional urgente con dietista.
+        Revisión de perfusión tisular y optimización hemodinámica. Registro fotográfico si existe lesión incipiente.
+        Notificar al equipo multidisciplinar.`
+    };
+  }
+
+  // ── Calcular y mostrar resultado ───────────────────────────────
+  function calcular() {
+    const d1 = getRadio('d1');
+    const d2 = getRadio('d2');
+    const d3 = getRadio('d3');
+    const d4 = getRadio('d4');
+    if (!d1 || !d2 || !d3 || !d4) return;
+
+    const otros = getOtros();
+    const ptsUCI = Math.min(semanas * 0.5, 2);
+    const total = d1 + d2 + d3 + d4 + otros + ptsUCI;
+    const info = interpretar(total);
+
+    // Poblar resultado
+    const res = document.getElementById('resultado');
+    res.className = info.clase;
+
+    document.getElementById('res-icono').textContent = info.icono;
+    document.getElementById('res-nivel').textContent = info.nivel;
+    document.getElementById('res-rango').textContent = info.rango;
+    document.getElementById('res-score').textContent = total % 1 === 0 ? total : total.toFixed(1);
+
+    document.getElementById('res-d1').textContent = `${d1} pto${d1>1?'s':''} – ${LABELS.d1[d1]}`;
+    document.getElementById('res-d2').textContent = `${d2} pto${d2>1?'s':''} – ${LABELS.d2[d2]}`;
+    document.getElementById('res-d3').textContent = `${d3} pto${d3>1?'s':''} – ${LABELS.d3[d3]}`;
+    document.getElementById('res-d4').textContent = `${d4} pto${d4>1?'s':''} – ${LABELS.d4[d4]}`;
+    document.getElementById('res-otros').textContent = `${otros} pto${otros!==1?'s':''}`;
+    document.getElementById('res-semanas').textContent =
+      `${semanas} sem. → +${ptsUCI.toFixed(1).replace('.',',')} pts`;
+
+    document.getElementById('res-recomendacion').innerHTML = info.recomendacion;
+
+    res.style.display = 'block';
+    setTimeout(() => res.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+  }
+
+  // ── Reset ──────────────────────────────────────────────────────
+  function resetear() {
+    // Limpiar radios y checks
+    document.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
+    document.querySelectorAll('input[type="checkbox"]').forEach(c => c.checked = false);
+
+    // Reset semanas
+    semanas = 0;
+    document.getElementById('semanas-val').textContent = '0';
+    document.getElementById('semanas-pts').textContent = '+0,0 pts';
+
+    // Reset dots
+    ['dot1','dot2','dot3','dot4'].forEach(id => {
+      const d = document.getElementById(id);
+      d.classList.remove('completo');
+      d.classList.remove('parcial');
+    });
+    ['card-d1','card-d2','card-d3','card-d4'].forEach(id => {
+      document.getElementById(id).classList.remove('completo-card');
+    });
+
+    document.getElementById('progreso-texto').textContent = '0 de 4 dominios obligatorios';
+    document.getElementById('score-live').textContent = '0 pts';
+    document.getElementById('btn-calcular').disabled = true;
+    document.getElementById('resultado').style.display = 'none';
+
+    // Nueva fecha/hora
+    const ahora = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const str = `${ahora.getFullYear()}-${pad(ahora.getMonth()+1)}-${pad(ahora.getDate())}T${pad(ahora.getHours())}:${pad(ahora.getMinutes())}`;
+    document.getElementById('campo-fecha').value = str;
+    document.getElementById('campo-cama').value = '';
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+</script>
+</body>
+</html>
